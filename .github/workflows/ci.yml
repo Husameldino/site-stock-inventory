@@ -1,0 +1,59 @@
+name: SiteStock CI Checks
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  web-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check JS module syntax
+        run: |
+          node --check web/offline-store.js
+          node --check web/inventory-api.js
+
+      - name: Verify expected web files exist
+        run: |
+          test -f web/inventory_manager.html
+          test -f web/offline-store.js
+          test -f web/inventory-api.js
+
+  api-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Skip if api/main.py is not added yet
+        id: check_api
+        run: |
+          if [ -f main.py ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Python
+        if: steps.check_api.outputs.exists == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Python syntax
+        if: steps.check_api.outputs.exists == 'true'
+        run: python -m py_compile main.py
